@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Köstebek Kim?</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#2b1d14;color:#f4e7d3;font:16px/1.4 ui-rounded,"Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#app{width:100%;max-width:460px;padding:18px}
+h1{margin:6px 0;font-size:28px}h2{font-size:16px;margin:16px 0 6px;color:#d9c3a3}
+.card{background:#3d2a1c;border-radius:10px;padding:14px;margin:10px 0}
+.big{font-size:30px;font-weight:800;text-align:center;color:#8fd18b;margin:6px 0;word-break:break-word}
+.muted{color:#b5a085;font-size:14px;margin:4px 0}
+input,button,a.btn{display:block;width:100%;font:inherit;padding:13px;border-radius:8px;border:0;margin:6px 0;text-align:center;text-decoration:none}
+input{background:#4a3524;color:#f4e7d3;text-align:left}
+button,a.btn{background:#8fd18b;color:#22160e;font-weight:700}
+button.alt,a.alt{background:#5d6b7a;color:#fff}
+button:disabled{opacity:.45}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{width:auto;flex:1;padding:9px 12px;margin:0;background:#4a3524;color:#f4e7d3;font-weight:500}
+.seg button.on{background:#8fd18b;color:#22160e;font-weight:700}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #4a3524}
+.row:last-child{border:0}.me{color:#8fd18b;font-weight:700}
+</style></head><body><div id="app"></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
+<script>
+const W={
+Yemekler:['Pizza','Baklava','Lahmacun','Mantı','Sushi','Köfte','Dondurma','Menemen','İskender','Çorba'],
+Şehirler:['İstanbul','Ankara','İzmir','Trabzon','Antalya','Gaziantep','Konya','Van','Mardin','Bursa'],
+Ülkeler:['Japonya','Brezilya','Mısır','İtalya','Kanada','Hindistan','Meksika','Norveç','Yunanistan','Avustralya'],
+Hayvanlar:['Aslan','Penguen','Kedi','Fil','Zürafa','Kartal','Yunus','Tavşan','Timsah','Baykuş'],
+Meslekler:['Doktor','Pilot','Aşçı','Öğretmen','İtfaiyeci','Berber','Avukat','Kasap','Mimar','Şoför'],
+Yerler:['Hastane','Havalimanı','Plaj','Kütüphane','Sinema','Market','Cami','Stadyum','Okul','Müze'],
+Eşyalar:['Şemsiye','Telefon','Makas','Buzdolabı','Gözlük','Anahtar','Saat','Yastık','Ayna','Çaydanlık'],
+Sporlar:['Futbol','Yüzme','Tenis','Boks','Basketbol','Voleybol','Okçuluk','Güreş','Kayak','Golf']};
+const $=document.getElementById('app'),R=a=>a[Math.random()*a.length|0],q=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s).toLocaleLowerCase('tr').replace(/\s/g,'');
+let peer,hostConn,isHost=false,conns={},S,code,view,myName='',tm,ti;
+const st=t=>{$.innerHTML='<h1>🐹</h1><p class="muted">'+t+'</p>'};
+const nm=id=>(view.players.find(p=>p.id===id)||{}).name||'?';
+const send=m=>isHost?onMsg('host',m):hostConn.send(m);
+const cfgSet=(k,v)=>send({t:'cfg',k,v});
+
+function home(msg){view=null;isHost=false;clearInterval(ti);
+$.innerHTML='<h1>🐹 Köstebek Kim?</h1><p class="muted">Farklı cihaz, farklı ağ: oda kodunu paylaş, oyna.</p><div class="card"><input id="n" placeholder="Adın" maxlength="14" value="'+esc(myName)+'"><button onclick="mk()">Oda Kur</button></div><div class="card"><input id="c" placeholder="Oda kodu" maxlength="5"><button class="alt" onclick="jn()">Odaya Katıl</button></div><p class="muted" id="m">'+(msg||'')+'</p>'}
+function nameOk(){myName=q('n').value.trim();if(!myName){q('m').textContent='Önce adını yaz.';return 0}return myName}
+
+function mkPeer(id){
+ if(typeof Peer==='undefined'){home('PeerJS yüklenemedi. İnternete bağlı bir tarayıcıda (Chrome/Safari) aç.');return null}
+ try{return id?new Peer(id):new Peer()}catch(e){home('Bu ortam ağ bağlantısına izin vermiyor ('+e.name+'). Dosyayı Chrome veya Safari’de aç.');return null}
+}
+function mk(){const n=nameOk();if(!n)return;st('Oda kuruluyor…');host(n)}
+function host(n){
+ peer&&peer.destroy();
+ code=Array.from({length:5},()=>R('ABCDEFGHJKLMNPRSTUVYZ23456789')).join('');
+ peer=mkPeer('kostebek-'+code.toLowerCase());if(!peer)return;
+ peer.on('open',()=>{isHost=true;S={phase:'lobby',note:'',players:[{id:'host',name:n}],
+  cfg:{cats:['Yemekler','Şehirler','Hayvanlar'],custom:'',moles:1,know:true,mode:'sesli',rounds:1,talk:60,showCat:true,last:true}};broadcast()});
+ peer.on('error',e=>e.type==='unavailable-id'?host(n):home('Bağlantı hatası: '+e.type));
+ peer.on('connection',c=>{c.on('data',m=>onMsg(c.peer,m,c));c.on('close',()=>leave(c.peer))});
+}
+function jn(){const n=nameOk(),c=q('c').value.trim().toUpperCase();if(!n||!c)return;
+ st('Bağlanılıyor…');code=c;peer&&peer.destroy();peer=mkPeer();if(!peer)return;
+ setTimeout(()=>{if(!view)home('Bağlanılamadı. Kodu ve interneti kontrol et.')},15000);
+ peer.on('open',()=>{hostConn=peer.connect('kostebek-'+c.toLowerCase(),{reliable:true});
+  hostConn.on('open',()=>hostConn.send({t:'join',name:n}));
+  hostConn.on('data',m=>m.err?home(m.err):render(m));
+  hostConn.on('close',()=>home('Oda kapandı veya bağlantı koptu.'))});
+ peer.on('error',e=>home(e.type==='peer-unavailable'?'Oda bulunamadı.':'Bağlantı hatası: '+e.type));
+}
+
+function vf(id){
+ const e=S.phase==='result',gs=S.phase==='guess'||e,g=S.phase!=='lobby',m=g&&S.moles.includes(id),k=S.cfg.know;
+ return{phase:S.phase,me:id,code,players:S.players,cfg:S.cfg,order:S.order,turn:S.turn,clues:S.clues,voted:Object.keys(S.votes||{}),
+ cat:g&&(S.cfg.showCat||e)?S.cat:null,role:g?(m&&k?'mole':'civ'):null,
+ word:g?(m&&!e?(k?null:S.decoy):S.word):null,decoy:e&&!k?S.decoy:null,
+ votes:gs?S.votes:null,moles:gs?S.moles:null,guess:S.guess,win:S.win,note:S.note,talk:S.cfg.talk};
+}
+function broadcast(){S.players.forEach(p=>p.id==='host'?render(vf('host')):conns[p.id]&&conns[p.id].send(vf(p.id)))}
+function leave(id){if(!S||!S.players.some(p=>p.id===id))return;
+ S.players=S.players.filter(p=>p.id!==id);delete conns[id];
+ if(S.phase!=='lobby'){S.phase='lobby';clearTimeout(tm);S.note='Biri ayrıldı, oyun lobiye döndü.'}broadcast()}
+
+function startRound(){
+ const c=S.cfg,list=c.cats.map(k=>[k,W[k]]),cu=c.custom.split(',').map(x=>x.trim()).filter(Boolean);
+ if(cu.length>1)list.push(['Özel',cu]);
+ if(!list.length){S.note='En az bir kategori seç (özel kelime için en az 2 kelime yaz).';return}
+ const[cat,ws]=R(list),word=R(ws),n=S.players.length,k=Math.min(c.moles,Math.max(1,(n-1)>>1));
+ const ids=S.players.map(p=>p.id),sh=a=>a.slice().sort(()=>Math.random()-.5);
+ Object.assign(S,{phase:'clue',cat,word,decoy:R(ws.filter(w=>w!==word)),moles:sh(ids).slice(0,k),order:sh(ids),turn:0,clues:[],votes:{},guess:null,win:null,note:''});
+}
+function adv(){
+ if(++S.turn>=S.order.length*S.cfg.rounds){
+  if(S.cfg.talk){S.phase='talk';clearTimeout(tm);tm=setTimeout(()=>{if(S.phase==='talk'){S.phase='vote';broadcast()}},S.cfg.talk*1000)}
+  else S.phase='vote'}
+}
+function tally(){
+ const c={};S.players.forEach(p=>c[p.id]=0);Object.values(S.votes).forEach(x=>c[x]++);
+ const k=S.moles.length,o=S.players.map(p=>p.id).sort((a,b)=>c[b]-c[a]);
+ const clear=c[o[k-1]]>c[o[k]],hit=clear&&o.slice(0,k).every(x=>S.moles.includes(x));
+ if(hit&&S.cfg.last)S.phase='guess';else{S.phase='result';S.win=hit?'civ':'mole'}
+}
+function onMsg(id,m,c){
+ if(m.t!=='join'&&!S.players.some(p=>p.id===id))return;
+ const cur=S.order&&S.order[S.turn%S.order.length];
+ if(m.t==='join'){
+  if(S.players.some(p=>p.id===id))return;
+  if(S.phase!=='lobby'||S.players.length>=12){c.send({err:'Oda dolu veya oyun başlamış.'});return}
+  conns[id]=c;S.players.push({id,name:String(m.name).slice(0,14)})}
+ else if(m.t==='cfg'&&id==='host'&&S.phase==='lobby'){const f=S.cfg;
+  if(m.k==='cats')f.cats=f.cats.includes(m.v)?f.cats.filter(x=>x!==m.v):f.cats.concat(m.v);
+  else if(m.k in f)f[m.k]=m.v}
+ else if(m.t==='start'&&id==='host'&&S.phase==='lobby'&&S.players.length>=3)startRound();
+ else if(m.t==='clue'&&S.phase==='clue'&&id===cur){const t=String(m.text||'').trim().slice(0,30);if(t){S.clues.push({id,text:t});adv()}}
+ else if(m.t==='next'&&S.phase==='clue'&&(id===cur||id==='host'))adv();
+ else if(m.t==='skip'&&S.phase==='talk'&&id==='host'){clearTimeout(tm);S.phase='vote'}
+ else if(m.t==='vote'&&S.phase==='vote'&&m.to!==id&&S.players.some(p=>p.id===m.to)){S.votes[id]=m.to;if(Object.keys(S.votes).length>=S.players.length)tally()}
+ else if(m.t==='guess'&&S.phase==='guess'&&S.moles.includes(id)){S.guess=String(m.text||'').slice(0,40);S.win=norm(S.guess)===norm(S.word)?'mole':'civ';S.phase='result'}
+ else if(m.t==='again'&&id==='host'&&S.phase==='result'){S.phase='lobby';S.note=''}
+ broadcast();
+}
+
+function render(v){
+ view=v;clearInterval(ti);
+ const me=v.me,pl=v.players,P=v.phase,cfg=v.cfg,dis=isHost?'':'disabled';
+ const sg=(k,o)=>'<div class="seg">'+o.map(([x,l])=>`<button class="${cfg[k]===x?'on':''}" ${dis} onclick='cfgSet(${JSON.stringify(k)},${JSON.stringify(x)})'>${l}</button>`).join('')+'</div>';
+ const Y=[[true,'Evet'],[false,'Hayır']];
+ const names=pl.map(p=>`<div class="row"><span class="${p.id===me?'me':''}">${esc(p.name)}${p.id==='host'?' 👑':''}</span></div>`).join('');
+ const clues=v.clues&&v.clues.length?v.clues.map(c=>`<div class="row"><span>${esc(nm(c.id))}</span><b>${esc(c.text)}</b></div>`).join(''):'';
+ let h='';
+ if(P==='lobby'){
+  h+=`<h1>Oda kodu</h1><div class="big">${v.code}</div>
+  <a class="btn alt" target="_blank" href="https://wa.me/?text=${encodeURIComponent('Köstebek Kim! Oyun dosyasını aç, Odaya Katıl de, oda kodu: '+v.code)}">Kodu WhatsApp ile gönder</a>
+  <p class="muted">En az 3 oyuncu gerekir. Kurucu bu sekmeyi kapatmasın.</p><div class="card">${names}</div>
+  <h2>Kategoriler</h2><div class="seg">${Object.keys(W).map(k=>`<button class="${cfg.cats.includes(k)?'on':''}" ${dis} onclick='cfgSet("cats",${JSON.stringify(k)})'>${k}</button>`).join('')}</div>
+  <input placeholder="Kendi kelimelerin (virgülle ayır)" value="${esc(cfg.custom)}" ${dis} onchange="cfgSet('custom',this.value)">
+  <h2>Köstebek sayısı</h2>${sg('moles',[[1,'1'],[2,'2'],[3,'3']])}
+  <h2>Köstebek köstebek olduğunu bilsin mi?</h2>${sg('know',Y)}
+  <p class="muted">Hayır: köstebeğe benzer ama farklı bir kelime verilir, kendini normal oyuncu sanır.</p>
+  <h2>İpucu şekli</h2>${sg('mode',[['sesli','WhatsApp’ta sesli'],['yaz','Yazarak']])}
+  <h2>İpucu turu sayısı</h2>${sg('rounds',[[1,'1'],[2,'2'],[3,'3']])}
+  <h2>Oylamadan önce tartışma</h2>${sg('talk',[[0,'Yok'],[60,'1 dk'],[120,'2 dk'],[180,'3 dk']])}
+  <h2>Kategori herkese gösterilsin mi?</h2>${sg('showCat',Y)}
+  <h2>Yakalanan köstebek kelimeyi tahmin edebilsin mi?</h2>${sg('last',Y)}`
+  +(isHost?`<button ${pl.length<3?'disabled':''} onclick="send({t:'start'})">Oyunu başlat</button>`:'<p class="muted">Kurucunun başlatması bekleniyor…</p>')
+  +(v.note?`<p class="muted">${esc(v.note)}</p>`:'');
+ }else{
+  const mole=v.role==='mole';
+  h+='<div class="card">'+(v.cat?`<div class="muted">Kategori: ${esc(v.cat)}</div>`:'')+(mole?'<div class="big">🕵️ Köstebeksin</div><div class="muted">Kelimeyi bilmiyorsun. Sezdirmeden uyum sağla.</div>':`<div class="big">${esc(v.word)}</div><div class="muted">Köstebeğe kelimeyi sezdirme.</div>`)+'</div>';
+  if(P==='clue'){
+   const n=v.order.length,cur=v.order[v.turn%n],rd=Math.floor(v.turn/n)+1;
+   h+=`<h2>İpuçları (tur ${rd}/${cfg.rounds})</h2>`+(clues?`<div class="card">${clues}</div>`:'')+`<p class="muted">Sıra: <b>${esc(nm(cur))}</b></p>`;
+   if(cur===me)h+=cfg.mode==='yaz'?'<input id="t" maxlength="30" placeholder="Tek kelimelik ipucu"><button onclick="send({t:\'clue\',text:q(\'t\').value})">Gönder</button>':'<button onclick="send({t:\'next\'})">İpucumu söyledim, sıradaki</button>';
+   else if(isHost)h+='<button class="alt" onclick="send({t:\'next\'})">Sırayı atla</button>';
+  }
+  if(P==='talk'){
+   h+=`<h2>Tartışma</h2>${clues?`<div class="card">${clues}</div>`:''}<div class="big" id="tm"></div><p class="muted">Köstebeği bulmak için konuşun.</p>`+(isHost?'<button onclick="send({t:\'skip\'})">Oylamaya geç</button>':'');
+   let s=v.talk;const f=()=>{q('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+   setTimeout(()=>{f();ti=setInterval(()=>{if(s>0)s--;f()},1000)},0);
+  }
+  if(P==='vote'){
+   h+='<h2>Köstebek kim?</h2>'+(clues?`<div class="card">${clues}</div>`:'')+(v.voted.includes(me)?`<p class="muted">Oyun verildi (${v.voted.length}/${pl.length}). Diğerleri bekleniyor…</p>`:pl.filter(p=>p.id!==me).map(p=>`<button class="alt" onclick='send({t:"vote",to:${JSON.stringify(p.id)}})'>${esc(p.name)}</button>`).join(''));
+  }
+  if(P==='guess'){
+   const im=v.moles.includes(me);
+   h+=`<h2>Köstebek yakalandı!</h2><div class="card"><div class="big">${v.moles.map(x=>esc(nm(x))).join(', ')}</div></div>`+(im?'<div class="card"><b>Son şansın: kelime neydi?</b><input id="g" placeholder="Tahminin"><button onclick="send({t:\'guess\',text:q(\'g\').value})">Tahmin et</button></div>':'<p class="muted">Köstebek kelimeyi tahmin ediyor…</p>');
+  }
+  if(P==='result'){
+   const cnt=id=>Object.values(v.votes||{}).filter(x=>x===id).length,mw=v.win==='mole';
+   h+=`<h1>${mw?'🕵️ Köstebek kazandı!':'🎉 Köstebek yakalandı!'}</h1><div class="card">Köstebek: <b>${v.moles.map(x=>esc(nm(x))).join(', ')}</b><br>Kelime: <b>${esc(v.word)}</b>${v.decoy?`<br>Köstebeğin kelimesi: ${esc(v.decoy)}`:''}${v.guess?`<br>Tahmin: ${esc(v.guess)}`:''}</div>
+   <div class="card">${pl.map(p=>`<div class="row"><span>${esc(p.name)}</span><span>${cnt(p.id)} oy</span></div>`).join('')}</div>`+(isHost?'<button onclick="send({t:\'again\'})">Yeni tur</button>':'<p class="muted">Yeni tur için kurucu bekleniyor…</p>');
+  }
+ }
+ $.innerHTML=h;
+}
+addEventListener('error',e=>{let b=q('err');if(!b){b=document.createElement('div');b.id='err';b.style.cssText='position:fixed;left:0;right:0;bottom:0;background:#a33;color:#fff;padding:10px;font-size:13px';document.body.appendChild(b)}b.textContent='Hata: '+e.message});
+home();
+</script></body></html>
